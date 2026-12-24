@@ -255,3 +255,29 @@ func TestCharacteristicJson(t *testing.T) {
 		t.Fatalf("Identify characteristic cannot emit \"value\": %+v", jsonMap)
 	}
 }
+
+func TestNotify(t *testing.T) {
+	c := NewHeatingThresholdTemperature()
+	c.SetValue(20)
+
+	calls := 0
+	c.OnCValueUpdate(func(c *C, new, old interface{}, req *http.Request) {
+		calls++
+		if req != nil {
+			t.Fatalf("unexpected request: %v", req)
+		}
+		if new != float64(20) || old != new {
+			t.Fatalf("got new=%v old=%v, want 20", new, old)
+		}
+	})
+
+	c.SetValue(20)
+	if calls != 0 {
+		t.Fatalf("expected 0 calls on unchanged SetValue, got %d", calls)
+	}
+
+	c.Notify()
+	if calls != 1 {
+		t.Fatalf("expected 1 call after Notify, got %d", calls)
+	}
+}

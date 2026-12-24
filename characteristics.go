@@ -90,7 +90,7 @@ func (srv *Server) getCharacteristics(res http.ResponseWriter, req *http.Request
 			err = true
 			cdata.Status = &s
 		} else {
-			cdata.Value = &characteristic.V{v}
+			cdata.Value = &characteristic.V{Value: v}
 		}
 
 		if meta {

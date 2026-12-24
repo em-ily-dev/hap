@@ -115,3 +115,14 @@ func (c *conn) Read(b []byte) (int, error) {
 
 	return n, err
 }
+
+// Close unregisters the connection and closes the underlying net.Conn.
+func (c *conn) Close() error {
+	mux.Lock()
+	addr := c.RemoteAddr().String()
+	if cons[addr] == c {
+		delete(cons, addr)
+	}
+	mux.Unlock()
+	return c.Conn.Close()
+}

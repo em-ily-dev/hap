@@ -207,6 +207,7 @@ func (s *Server) listenAndServe(ctx context.Context) error {
 		return err
 	}
 	ln := &listener{tcpLn.(*net.TCPListener)}
+	defer ln.Close()
 
 	// Get the port from the listener address because it
 	// it might be different than specified in Port.
@@ -260,6 +261,8 @@ func (s *Server) listenAndServe(ctx context.Context) error {
 	}()
 
 	err = s.ss.Serve(ln)
+	dnsCancel()
+	serverCancel()
 	<-dnsStop
 	<-serverStop
 

@@ -1,6 +1,8 @@
 package hap
 
 import (
+	"strconv"
+
 	"github.com/brutella/hap/accessory"
 	"github.com/brutella/hap/characteristic"
 	"github.com/brutella/hap/service"
@@ -37,6 +39,40 @@ func TestConfigHash(t *testing.T) {
 
 	if is, want := s.version, v1+1; is != want {
 		t.Fatalf("%v != %v", is, want)
+	}
+}
+
+func TestConfigVersionTXT(t *testing.T) {
+	store := NewMemStore()
+	makeServer := func(extra bool) *Server {
+		bridge := accessory.NewBridge(accessory.Info{Name: "bridge"})
+		bridge.Id = 1
+		a := accessory.NewThermostat(accessory.Info{Name: "thermostat"})
+		a.Id = 2
+		if extra {
+			a.Thermostat.AddC(characteristic.NewStatusLowBattery().C)
+		}
+		srv, err := NewServer(store, bridge.A, a.A)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return srv
+	}
+
+	first := makeServer(false)
+	unchanged := makeServer(false)
+	if first.txtRecords()["c#"] != unchanged.txtRecords()["c#"] {
+		t.Fatal("spurious configuration change")
+	}
+
+	changed := makeServer(true)
+	before, _ := strconv.Atoi(first.txtRecords()["c#"])
+	after, _ := strconv.Atoi(changed.txtRecords()["c#"])
+	if after != before+1 {
+		t.Fatalf("%v != %v", after, before+1)
+	}
+	if first.uuid != changed.uuid {
+		t.Fatal("bridge identity changed")
 	}
 }
 

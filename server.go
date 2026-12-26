@@ -275,7 +275,9 @@ func (s *Server) add(as []*accessory.A) error {
 
 		if a.Id == 0 {
 			a.Id = aid
-			aid++
+		}
+		if a.Id >= aid {
+			aid = a.Id + 1
 		}
 
 		iids := map[uint64]interface{}{}
@@ -283,7 +285,9 @@ func (s *Server) add(as []*accessory.A) error {
 		for _, s := range a.Ss {
 			if s.Id == 0 {
 				s.Id = iid
-				iid++
+			}
+			if s.Id >= iid {
+				iid = s.Id + 1
 			}
 
 			if _, alreadyExists := iids[s.Id]; alreadyExists {
@@ -298,7 +302,9 @@ func (s *Server) add(as []*accessory.A) error {
 
 				if c.Id == 0 {
 					c.Id = iid
-					iid++
+				}
+				if c.Id >= iid {
+					iid = c.Id + 1
 				}
 
 				if _, alreadyExists := iids[c.Id]; alreadyExists {

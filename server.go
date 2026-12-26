@@ -523,14 +523,8 @@ func (s *Server) updateTxtRecords() {
 }
 
 func (s *Server) service() (dnssd.Service, error) {
-	// 2016-03-14(brutella): Replace whitespaces (" ") from service name
-	// with underscores ("_")to fix invalid http host header field value
-	// produces by iOS.
-	//
-	// [Radar] http://openradar.appspot.com/radar?id=4931940373233664
-	stripped := strings.Replace(s.a.Info.Name.Value(), " ", "_", -1)
 	cfg := dnssd.Config{
-		Name:   normalize(stripped),
+		Name:   normalize(s.a.Info.Name.Value()),
 		Type:   "_hap._tcp",
 		Domain: "local",
 		Host:   strings.Replace(s.uuid, ":", "", -1), // use the id (without the colons) to get unique hostnames

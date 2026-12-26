@@ -419,3 +419,16 @@ func (c *C) validVal(v interface{}) bool {
 
 	return true
 }
+
+// Notify invokes registered value update callbacks with the
+// characteristic's current value as both the new and old values
+// and a nil request.
+func (c *C) Notify() {
+	c.m.Lock()
+	value := c.Val
+	funcs := append([]ValueUpdateFunc(nil), c.valUpdateFuncs...)
+	c.m.Unlock()
+	for _, fn := range funcs {
+		fn(c, value, value, nil)
+	}
+}

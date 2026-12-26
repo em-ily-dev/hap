@@ -2,6 +2,7 @@ package hap
 
 import (
 	"sync"
+	"time"
 
 	"github.com/brutella/hap/log"
 
@@ -22,9 +23,10 @@ type conn struct {
 	// 2022-02-17 (mah) This workaround is needed because switching to encryption is done
 	// after sending a response. But Write() on http.ResponseWriter is not immediate.
 	// So therefore we wait until the next read.
-	s   *session
-	smu sync.Mutex
-	ss  *session
+	s       *session
+	smu     sync.Mutex
+	writeMu sync.Mutex
+	ss      *session
 
 	readBuf io.Reader
 }
@@ -45,13 +47,23 @@ func (c *conn) Upgrade(s *session) {
 // Write writes bytes to the connection.
 // The written bytes are encrypted when possible.
 func (c *conn) Write(b []byte) (int, error) {
-	if c.ss == nil {
+	// Keep the encryption nonce order identical to the socket write order.
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	c.smu.Lock()
+	ss := c.ss
+	c.smu.Unlock()
+	if err := c.Conn.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		return 0, err
+	}
+	defer c.Conn.SetWriteDeadline(time.Time{})
+	if ss == nil {
 		return c.Conn.Write(b)
 	}
 
 	var buf bytes.Buffer
 	buf.Write(b)
-	enc, err := c.ss.Encrypt(&buf)
+	enc, err := ss.Encrypt(&buf)
 
 	if err != nil {
 		log.Debug.Println("encryption failed:", err)
@@ -63,8 +75,12 @@ func (c *conn) Write(b []byte) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	_, err = c.Conn.Write(encB)
-	if err != nil {
+	n, err := c.Conn.Write(encB)
+	if err != nil || n != len(encB) {
+		c.Close()
+		if err == nil {
+			err = io.ErrShortWrite
+		}
 		return 0, err
 	}
 
@@ -114,4 +130,15 @@ func (c *conn) Read(b []byte) (int, error) {
 	}
 
 	return n, err
+}
+
+// Close unregisters the connection and closes the underlying net.Conn.
+func (c *conn) Close() error {
+	mux.Lock()
+	addr := c.RemoteAddr().String()
+	if cons[addr] == c {
+		delete(cons, addr)
+	}
+	mux.Unlock()
+	return c.Conn.Close()
 }
